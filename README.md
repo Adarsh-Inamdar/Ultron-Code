@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # ULTRON
 
 A personal, voice-first AI command center for a content creator. Built with Next.js App Router, TypeScript, Tailwind CSS, Gemini, ElevenLabs, Google OAuth (YouTube, Calendar, Gmail drafts), Supabase, Recall.ai, Vapi, Alpha Vantage, Web Push, and Telegram.
@@ -82,3 +83,6 @@ A personal, voice-first AI command center for a content creator. Built with Next
 - **`429`**: Rate limit or daily quota reached. Wait a moment or check AI Studio / Google Cloud Quotas.
 - **"voice not available for free users"**: Community Voice Library voices require a paid ElevenLabs plan via API. Switch to a Default or Voice Design voice.
 - **Mic not working**: Browsers require **HTTPS** or `http://localhost`. Use Chrome and allow microphone access in the address bar lock icon.
+=======
+# Ultron-Code
+>>>>>>> 33cdcb6d4ee04d0553007d0f436cce7e92103bd3
