@@ -1,0 +1,348 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
+
+/* ───────────────────────── ULTRON DESIGN TOKENS ───────────────────────── */
+:root {
+  /* Spec palette */
+  --bg: #060912;
+  --panel: rgba(14, 20, 36, 0.72);
+  --hud-border: rgba(255, 255, 255, 0.14);
+  --orange: #ff7a1a;
+  --orange-soft: #ffb067;
+  --blue: #2e6bff;
+  --cyan: #3cc8ff;
+  --paper: #f7f8fc;
+  --ink: #0e1424;
+  --line: #e3e6ef;
+  --success: #22c55e;
+  --danger: #dc2626;
+  --mist: #9fb0d6;
+  --kw: #ff8a2e;
+  --kw2: #5cd3ff;
+  --signature: linear-gradient(90deg, #ff7a1a, #ffb067 35%, #3cc8ff);
+
+  /* shadcn tokens → dark HUD by default */
+  --background: var(--bg);
+  --foreground: #eaf0ff;
+  --card: var(--panel);
+  --card-foreground: #eaf0ff;
+  --popover: #0e1424;
+  --popover-foreground: #eaf0ff;
+  --primary: var(--orange);
+  --primary-foreground: var(--ink);
+  --secondary: #ffffff;
+  --secondary-foreground: var(--ink);
+  --muted: rgba(255, 255, 255, 0.06);
+  --muted-foreground: var(--mist);
+  --accent: rgba(60, 200, 255, 0.12);
+  --accent-foreground: #eaf0ff;
+  --destructive: var(--danger);
+  --border: var(--hud-border);
+  --input: rgba(255, 255, 255, 0.16);
+  --ring: var(--cyan);
+  --radius: 0.75rem;
+  --chart-1: var(--orange);
+  --chart-2: var(--blue);
+  --chart-3: var(--cyan);
+  --chart-4: var(--orange-soft);
+  --chart-5: var(--mist);
+
+  color-scheme: dark;
+}
+
+/* Everything inside a light screen card flips the shadcn tokens to light. */
+.light-scope {
+  --background: var(--paper);
+  --foreground: var(--ink);
+  --card: #ffffff;
+  --card-foreground: var(--ink);
+  --popover: #ffffff;
+  --popover-foreground: var(--ink);
+  --secondary: var(--ink);
+  --secondary-foreground: #ffffff;
+  --muted: #eef0f6;
+  --muted-foreground: #5b6785;
+  --accent: #eef3ff;
+  --accent-foreground: var(--ink);
+  --border: var(--line);
+  --input: #d7dbe7;
+  --ring: var(--blue);
+  color-scheme: light;
+  color: var(--ink);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+
+  /* Ultron named colors */
+  --color-ember: #ff7a1a;
+  --color-ember-soft: #ffb067;
+  --color-volt: #2e6bff;
+  --color-ion: #3cc8ff;
+  --color-paper: #f7f8fc;
+  --color-ink: #0e1424;
+  --color-line: #e3e6ef;
+  --color-mist: #9fb0d6;
+  --color-ok: #22c55e;
+  --color-danger: #dc2626;
+  --color-kw: #ff8a2e;
+  --color-kw2: #5cd3ff;
+
+  --font-display: var(--font-unbounded);
+  --font-heading: var(--font-grotesk);
+  --font-sans: var(--font-inter);
+  --font-mono: var(--font-jetbrains);
+
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    @apply font-sans;
+    background: var(--bg);
+  }
+  body {
+    /* No background here: the fixed <Background /> layer sits at z-index -10
+       and would be painted over by a body background. html carries --bg. */
+    color: var(--foreground);
+    min-height: 100dvh;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+  ::selection {
+    background: rgba(255, 122, 26, 0.35);
+  }
+}
+
+/* ───────────────────────── UTILITIES ───────────────────────── */
+@utility text-signature {
+  background: var(--signature);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+@utility bg-signature {
+  background: var(--signature);
+}
+
+@utility hud-label {
+  font-family: var(--font-jetbrains), ui-monospace, monospace;
+  text-transform: uppercase;
+  letter-spacing: 2.5px;
+  font-size: 10.5px;
+}
+
+@utility glass {
+  background: var(--panel);
+  border: 1.5px solid var(--hud-border);
+  border-radius: 22px;
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+}
+
+@utility scrollbar-none {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* Thin HUD scrollbars elsewhere */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(159, 176, 214, 0.25) transparent;
+}
+
+/* ───────────────────────── BACKGROUND LAYERS ───────────────────────── */
+.bg-glow {
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(90px);
+  opacity: 0.3;
+  will-change: transform;
+}
+.bg-glow--orange {
+  width: 62vmax;
+  height: 62vmax;
+  top: -22vmax;
+  right: -18vmax;
+  background: radial-gradient(circle, #ff7a1a 0%, transparent 65%);
+  animation: drift-a 28s ease-in-out infinite alternate;
+}
+.bg-glow--blue {
+  width: 70vmax;
+  height: 70vmax;
+  bottom: -28vmax;
+  left: -22vmax;
+  background: radial-gradient(circle, #2e6bff 0%, transparent 65%);
+  animation: drift-b 34s ease-in-out infinite alternate;
+}
+@keyframes drift-a {
+  to {
+    transform: translate3d(-8vmax, 6vmax, 0) scale(1.08);
+  }
+}
+@keyframes drift-b {
+  to {
+    transform: translate3d(9vmax, -5vmax, 0) scale(1.1);
+  }
+}
+
+.bg-floor {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 40%;
+  perspective: 700px;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(to top, black 10%, transparent 95%);
+  mask-image: linear-gradient(to top, black 10%, transparent 95%);
+}
+.bg-floor__plane {
+  position: absolute;
+  left: -50%;
+  right: -50%;
+  top: 0;
+  height: 260%;
+  transform-origin: 50% 0%;
+  transform: rotateX(72deg);
+  background-image:
+    linear-gradient(to bottom, rgba(60, 200, 255, 0.2) 1px, transparent 1px),
+    linear-gradient(to right, rgba(255, 122, 26, 0.2) 1px, transparent 1px);
+  background-size: 64px 64px;
+  animation: floor-scroll 6s linear infinite;
+  will-change: background-position;
+}
+@keyframes floor-scroll {
+  to {
+    background-position: 0 64px;
+  }
+}
+
+.bg-particle {
+  position: absolute;
+  bottom: -10px;
+  border-radius: 9999px;
+  animation: rise linear infinite;
+  will-change: transform, opacity;
+}
+@keyframes rise {
+  0% {
+    transform: translate3d(0, 0, 0);
+    opacity: 0;
+  }
+  10% {
+    opacity: 0.9;
+  }
+  85% {
+    opacity: 0.6;
+  }
+  100% {
+    transform: translate3d(var(--dx, 0px), -105vh, 0);
+    opacity: 0;
+  }
+}
+
+.bg-vignette {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at center, transparent 45%, rgba(2, 4, 10, 0.85) 100%);
+}
+
+/* ───────────────────────── HUD COMPONENTS ───────────────────────── */
+.screen-card {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 28px;
+  box-shadow:
+    0 30px 80px -20px rgba(0, 0, 0, 0.65),
+    0 0 0 1px rgba(46, 107, 255, 0.12),
+    0 0 60px -10px rgba(46, 107, 255, 0.35);
+}
+
+.live-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  background: var(--success);
+  box-shadow: 0 0 10px var(--success);
+  animation: blink 1.6s ease-in-out infinite;
+}
+@keyframes blink {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+.wave-bar {
+  animation: wave 1s ease-in-out infinite;
+  transform-origin: center;
+}
+@keyframes wave {
+  0%,
+  100% {
+    transform: scaleY(0.25);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+.shimmer-text {
+  background: linear-gradient(90deg, var(--mist) 0%, #fff 50%, var(--mist) 100%);
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: shimmer 1.6s linear infinite;
+}
+@keyframes shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-play-state: paused !important;
+    transition-duration: 0.01ms !important;
+  }
+}
