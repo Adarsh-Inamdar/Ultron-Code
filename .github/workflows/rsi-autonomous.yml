@@ -1,0 +1,72 @@
+name: Autonomous RSI & Stage 7
+
+on:
+  push:
+    branches: [origin, main]
+    paths:
+      - "src/ultron/learning/**"
+      - "src/ultron/server/jarvis_brain.py"
+      - "src/ultron/server/rsi_routes.py"
+      - "src/ultron/cli/rsi_cmd.py"
+      - "tests/learning/**"
+      - ".github/workflows/rsi-autonomous.yml"
+  schedule:
+    - cron: "0 3 * * *"
+  workflow_dispatch:
+    inputs:
+      topic:
+        description: "Research topic to acquire during the autonomous RSI cycle"
+        required: false
+        default: "recursive self-improving AI agents"
+
+permissions:
+  contents: read
+
+jobs:
+  rsi-verify-and-run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v10.3.3
+        with:
+          enable-cache: true
+
+      - name: Install dependencies
+        run: uv sync --extra dev --extra server
+
+      - name: Run RSI & Stage 7 unit tests
+        run: |
+          uv run pytest tests/learning/test_rsi_loop.py \
+            tests/learning/test_cognitive_research.py \
+            tests/learning/test_rsi_routes.py -v
+
+      - name: Run autonomous web-learning & evolution cycle
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        env:
+          OPENJARVIS_HOME: ${{ runner.temp }}/openjarvis-rsi
+        run: |
+          mkdir -p "$OPENJARVIS_HOME"
+          uv run jarvis rsi run --evolve \
+            --topic "${{ github.event.inputs.topic || 'recursive self-improving AI agents' }}" \
+            --json > rsi-report.json
+          cat rsi-report.json
+
+      - name: Upload RSI report artifact
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: rsi-cycle-report
+          path: |
+            rsi-report.json
+            ${{ runner.temp }}/openjarvis-rsi/rsi_history.jsonl
+            ${{ runner.temp }}/openjarvis-rsi/discovered_skills.json
+            ${{ runner.temp }}/openjarvis-rsi/world_model.json
+            ${{ runner.temp }}/openjarvis-rsi/evolution_population.json
+          if-no-files-found: ignore

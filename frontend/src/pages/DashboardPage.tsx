@@ -1,6 +1,7 @@
 import { EnergyDashboard } from '../components/Dashboard/EnergyDashboard';
 import { CostComparison } from '../components/Dashboard/CostComparison';
 import { TraceDebugger } from '../components/Dashboard/TraceDebugger';
+import { RSIDashboardCard } from '../components/Dashboard/RSIDashboardCard';
 
 export function DashboardPage() {
   const now = new Date();
@@ -29,6 +30,7 @@ export function DashboardPage() {
         </div>
 
         <TraceDebugger />
+        <RSIDashboardCard />
       </div>
     </div>
   );

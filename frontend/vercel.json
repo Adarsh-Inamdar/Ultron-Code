@@ -1,0 +1,10 @@
+{
+  "buildCommand": "npx tsc -b && npx vite build --outDir dist",
+  "outputDirectory": "dist",
+  "rewrites": [
+    {
+      "source": "/(.*)",
+      "destination": "/index.html"
+    }
+  ]
+}

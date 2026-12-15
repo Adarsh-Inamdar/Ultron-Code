@@ -1,6 +1,6 @@
 # Render Blueprint for the Ultron FastAPI server.
 # Deploys src/ultron/server/app.py via deploy/docker/Dockerfile.
-# Apply at: https://dashboard.render.com/blueprint/new?repo=https://github.com/codeWithNitish01/OpenUltron
+# Apply at: https://dashboard.render.com/blueprint/new?repo=https://github.com/Adarsh-Inamdar/Ultron-Code
 services:
   - type: web
     name: openjarvis-server
@@ -39,6 +39,19 @@ services:
       # key for every supported cloud provider.
       - key: OPENAI_API_KEY
         sync: false
+
+      - key: OPENROUTER_API_KEY
+        sync: false
+
+      - key: GEMINI_API_KEY
+        sync: false
+
+      # Autonomous RSI + Stage 7 background cycle interval (seconds; 3600 = hourly).
+      - key: OPENJARVIS_RSI_INTERVAL
+        value: "3600"
+
+      - key: OPENJARVIS_RSI_TOPICS
+        value: "recursive self-improving AI agents"
 
       # The free service filesystem is ephemeral. Ultron state under this
       # directory is lost on every restart, spin-down, or deploy. See
