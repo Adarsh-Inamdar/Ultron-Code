@@ -29,6 +29,25 @@ logger = logging.getLogger(__name__)
 _DEFAULT_TOOLS = frozenset({"think", "calculator", "web_search"})
 
 
+def _load_cloud_keys_env() -> None:
+    """Load non-empty API keys from ``~/.openjarvis/cloud-keys.env`` into env."""
+    keys_file = get_config_dir() / "cloud-keys.env"
+    if not keys_file.is_file():
+        return
+    try:
+        for raw in keys_file.read_text(encoding="utf-8-sig").splitlines():
+            line = raw.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            key, _, val = line.partition("=")
+            key = key.strip()
+            val = val.strip().strip("\"'")
+            if key and val:
+                os.environ.setdefault(key, val)
+    except OSError as exc:
+        logger.debug("Could not read %s: %s", keys_file, exc)
+
+
 def _resolve_server_cors_origins(configured: object) -> list[str]:
     """Resolve server CORS origins with environment taking precedence."""
     raw = os.environ.get("OPENJARVIS_CORS_ORIGINS", "").strip()
@@ -233,6 +252,7 @@ def serve(
     # credential store. Restore them before engines and tools are constructed
     # so availability checks and tool instances see the same environment.
     inject_credentials()
+    _load_cloud_keys_env()
 
     config = load_config()
 

@@ -219,3 +219,13 @@ class TestCloudReporting:
         monkeypatch.setenv("NIM_HOST", "http://localhost:9000")
 
         assert NIMEngine().is_cloud is False
+
+    def test_hosted_nim_without_api_key_is_unhealthy(self, monkeypatch) -> None:
+        monkeypatch.delenv("NIM_HOST", raising=False)
+        monkeypatch.delenv("NIM_API_KEY", raising=False)
+        engine = NIMEngine()
+        try:
+            assert engine.is_cloud is True
+            assert engine.health() is False
+        finally:
+            engine.close()
