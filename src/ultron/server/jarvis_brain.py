@@ -1,4 +1,4 @@
-﻿"""Jarvis brain: chat via OmniRoute with Gmail tools, shared by voice + Telegram.
+"""Jarvis brain: chat via OmniRoute with Gmail tools, shared by voice + Telegram.
 
 The model may *read* mail and *draft* mail. It can never send: a draft is
 held per conversation, and plain code sends it only when the user's very next
@@ -19,6 +19,7 @@ import shutil
 import smtplib
 import socket
 import subprocess
+import threading
 import time
 from datetime import datetime
 from email.header import decode_header, make_header
@@ -213,6 +214,92 @@ _PLACEHOLDER = re.compile(
 # (a lost draft is just never sent, which is the safe failure).
 _DRAFTS: dict[str, dict[str, str]] = {}
 _FINAL: dict[str, str] = {}  # conversation id -> private local answer to show as-is
+_TRACE_STORE: Any = None
+_TRACE_LOCK = threading.Lock()
+
+
+def _get_trace_store() -> Any:
+    """Return the shared TraceStore for jarvis_brain, or None if disabled/unavailable."""
+    global _TRACE_STORE
+    if _TRACE_STORE is not None:
+        return _TRACE_STORE
+    with _TRACE_LOCK:
+        if _TRACE_STORE is not None:
+            return _TRACE_STORE
+        try:
+            from ultron.core.config import load_config
+            from ultron.traces.store import TraceStore
+
+            cfg = load_config()
+            if not getattr(cfg.traces, "enabled", True):
+                return None
+            _TRACE_STORE = TraceStore(db_path=cfg.traces.db_path)
+        except Exception as exc:
+            logger.debug("TraceStore unavailable for jarvis_brain: %s", exc)
+            return None
+        return _TRACE_STORE
+
+
+def _record_brain_trace(
+    *,
+    conv: str,
+    query: str,
+    result: str,
+    steps: list[dict[str, Any]],
+    started_at: float,
+    ended_at: float,
+    model_used: str,
+) -> None:
+    """Persist a completed jarvis_brain interaction into TraceStore (best-effort)."""
+    clean_query = query.strip()
+    clean_result = result.strip()
+    if not clean_query or not clean_result:
+        return
+    store = _get_trace_store()
+    if store is None:
+        return
+    try:
+        from ultron.core.types import StepType, Trace, TraceStep
+
+        lowered = clean_result.lower()
+        is_failure = (
+            "my cloud brain is busy right now" in lowered
+            or "ran out of steps before finishing" in lowered
+        )
+        trace = Trace(
+            query=redact(clean_query),
+            agent="jarvis",
+            model=model_used or CLOUD_MODEL,
+            engine="jarvis_brain",
+            result=redact(clean_result),
+            outcome="failure" if is_failure else "success",
+            started_at=started_at,
+            ended_at=ended_at,
+            total_latency_seconds=max(0.0, ended_at - started_at),
+            metadata={"conversation_id": conv},
+        )
+        for st in steps:
+            trace.add_step(
+                TraceStep(
+                    step_type=StepType.TOOL_CALL,
+                    timestamp=st["timestamp"],
+                    duration_seconds=st["duration_seconds"],
+                    input={"tool": st["name"], "arguments": st["arguments"]},
+                    output={"result": redact(str(st["result"])[:500])},
+                )
+            )
+        trace.add_step(
+            TraceStep(
+                step_type=StepType.RESPOND,
+                timestamp=ended_at,
+                duration_seconds=max(0.0, ended_at - started_at),
+                input={"query": redact(clean_query)},
+                output={"response": redact(clean_result[:1000])},
+            )
+        )
+        store.save(trace)
+    except Exception as exc:
+        logger.debug("Failed to record jarvis_brain trace: %s", exc)
 
 TOOLS = [
     {
@@ -1590,6 +1677,35 @@ def _prefetch(conv: str, said: str) -> str | None:
 
 def reply_stream(conv: str, messages: list[dict[str, Any]]):
     """Answer the conversation, yielding text as it is generated."""
+    started_at = time.time()
+    chunks: list[str] = []
+    tool_steps: list[dict[str, Any]] = []
+    initial_query = next(
+        (str(m.get("content") or "") for m in reversed(messages) if m.get("role") == "user"),
+        "",
+    )
+    try:
+        for chunk in _reply_stream_impl(conv, messages, tool_steps):
+            chunks.append(chunk)
+            yield chunk
+    finally:
+        _record_brain_trace(
+            conv=conv,
+            query=initial_query,
+            result="".join(chunks),
+            steps=tool_steps,
+            started_at=started_at,
+            ended_at=time.time(),
+            model_used=CLOUD_MODEL,
+        )
+
+
+def _reply_stream_impl(
+    conv: str,
+    messages: list[dict[str, Any]],
+    tool_steps: list[dict[str, Any]] | None = None,
+):
+    """Internal generator backing ``reply_stream``."""
     messages = [
         {**m, "content": _fix_heard(m["content"])}
         if m.get("role") == "user" and isinstance(m.get("content"), str)
@@ -1789,9 +1905,30 @@ def reply_stream(conv: str, messages: list[dict[str, Any]]):
                     spoken = None
                 if spoken:
                     log_action(conv, name, args, spoken)
+                    if tool_steps is not None:
+                        tool_steps.append(
+                            {
+                                "name": name,
+                                "arguments": args,
+                                "result": spoken,
+                                "timestamp": time.time(),
+                                "duration_seconds": 0.0,
+                            }
+                        )
                     yield (" " if shown else "") + spoken
                     return
+            t_tool0 = time.monotonic()
             result = _run_tool(conv, name, args, last)
+            if tool_steps is not None:
+                tool_steps.append(
+                    {
+                        "name": name,
+                        "arguments": args,
+                        "result": result,
+                        "timestamp": time.time(),
+                        "duration_seconds": max(0.0, time.monotonic() - t_tool0),
+                    }
+                )
             logger.warning(
                 "jarvis tool %s %s -> %s",
                 fn.get("name"),

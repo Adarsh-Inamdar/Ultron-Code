@@ -9,6 +9,14 @@ from ultron.learning._stubs import (
     RoutingContext,
 )
 from ultron.learning.agents.agent_evolver import AgentConfigEvolver
+from ultron.learning.cognitive_research import (
+    CognitiveCoordinator,
+    CognitivePlan,
+    EvolutionaryPromptSearch,
+    RolloutPrediction,
+    StrategyGenome,
+    WorldModelPredictor,
+)
 from ultron.learning.learning_orchestrator import LearningOrchestrator
 from ultron.learning.optimize.llm_optimizer import LLMOptimizer
 from ultron.learning.optimize.optimizer import OptimizationEngine
@@ -22,6 +30,7 @@ from ultron.learning.routing.router import (
     HeuristicRouter,
     build_routing_context,
 )
+from ultron.learning.rsi_loop import RSICycleReport, RSIEngine
 from ultron.learning.training.data import TrainingDataMiner
 from ultron.learning.training.lora import HAS_TORCH, LoRATrainer, LoRATrainingConfig
 
@@ -69,7 +78,10 @@ def ensure_registered() -> None:
 
 __all__ = [
     "AgentConfigEvolver",
+    "CognitiveCoordinator",
+    "CognitivePlan",
     "ComplexityQueryAnalyzer",
+    "EvolutionaryPromptSearch",
     "HAS_TORCH",
     "HeuristicRewardFunction",
     "HeuristicRouter",
@@ -80,10 +92,15 @@ __all__ = [
     "OptimizationEngine",
     "OptimizationStore",
     "QueryAnalyzer",
+    "RSICycleReport",
+    "RSIEngine",
     "RewardFunction",
+    "RolloutPrediction",
     "RouterPolicy",
     "RoutingContext",
+    "StrategyGenome",
     "TrainingDataMiner",
+    "WorldModelPredictor",
     "build_routing_context",
     "ensure_registered",
     "score_complexity",
