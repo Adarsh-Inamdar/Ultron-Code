@@ -315,6 +315,21 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). Good first contributions: new wake-word 
 
 ---
 
+## Recursive Self-Improvement (RSI) & Stage 7
+
+Ultron includes an autonomous, gated self-improvement pipeline across [rsi_loop.py](src/ultron/learning/rsi_loop.py), [cognitive_research.py](src/ultron/learning/cognitive_research.py), [rsi_cmd.py](src/ultron/cli/rsi_cmd.py), and [rsi_routes.py](src/ultron/server/rsi_routes.py):
+
+- **CLI:**
+  - `uv run jarvis rsi run --topic "ai agents" --evolve` — acquires web knowledge, mines recurring skills, updates `LearnedRouterPolicy` + `WorldModelPredictor`, evolves Pareto strategy genomes, and rolls back if `default_trace_eval` regresses.
+  - `uv run jarvis rsi evolve --generations 3` — runs Stage 7 evolutionary search + System 1 / System 2 rollout planning.
+  - `uv run jarvis rsi loop --interval 3600` / `uv run jarvis rsi status` — runs continuous cycles or inspects history.
+- **Server & Background Worker:**
+  - Endpoints: `GET /v1/rsi/status`, `POST /v1/rsi/run`, `POST /v1/rsi/plan` (also surfaced in the Dashboard UI).
+  - Set `OPENJARVIS_RSI_INTERVAL=3600` (and optional `OPENJARVIS_RSI_TOPICS="topic1,topic2"`) or `[learning] enabled = true, auto_update = true` in `~/.openjarvis/config.toml` to run automatically inside `jarvis serve`.
+- **Next.js App (`Ultron-Code`):** See [README-nextjs.md](README-nextjs.md) for the merged Next.js/Vercel guide.
+
+---
+
 <div align="center">
 
 **If Ultron is useful to you, a ⭐ helps other people find it.**

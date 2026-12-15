@@ -1268,3 +1268,31 @@ export async function runRSICycle(payload: {
   if (!res.ok) throw new Error(`Failed to run RSI cycle: ${res.status}`);
   return res.json();
 }
+
+export interface CognitivePlanPrediction {
+  strategy_key: string;
+  query_class: string;
+  expected_success: number;
+  expected_latency: number;
+  expected_steps: number;
+  uncertainty: number;
+  ucb_score: number;
+}
+
+export interface CognitivePlanResponse {
+  mode: 'system1' | 'system2';
+  query_class: string;
+  chosen_strategy: string;
+  prediction: CognitivePlanPrediction;
+  alternatives: CognitivePlanPrediction[];
+}
+
+export async function fetchCognitivePlan(query: string): Promise<CognitivePlanResponse> {
+  const res = await apiFetch(`/v1/rsi/plan`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ query }),
+  });
+  if (!res.ok) throw new Error(`Failed to plan query: ${res.status}`);
+  return res.json();
+}
