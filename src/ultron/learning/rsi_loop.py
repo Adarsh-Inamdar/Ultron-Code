@@ -341,7 +341,9 @@ class RSIEngine:
         from ultron.tools.web_search import WebSearchTool
 
         res = WebSearchTool().execute(query=query, max_results=5)
-        return res.output if getattr(res, "success", False) else ""
+        if not getattr(res, "success", False):
+            return ""
+        return str(getattr(res, "content", "") or getattr(res, "output", "") or "")
 
     def _persist_discovered_skills(self, manifests: List[Dict[str, Any]]) -> None:
         skills_path = self._home_dir / "discovered_skills.json"

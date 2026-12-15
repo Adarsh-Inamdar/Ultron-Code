@@ -276,3 +276,17 @@ def test_rsi_cli_run_and_status(tmp_path: Path, monkeypatch) -> None:
             os.environ.pop("OPENJARVIS_HOME", None)
         else:
             os.environ["OPENJARVIS_HOME"] = prev_home
+
+
+def test_default_web_search_reads_tool_result_content(tmp_path: Path, monkeypatch) -> None:
+    from ultron.core.types import ToolResult
+    from ultron.tools import web_search
+
+    class FakeSearchTool:
+        def execute(self, **kwargs):
+            return ToolResult(tool_name="web_search", content="result body", success=True)
+
+    monkeypatch.setattr(web_search, "WebSearchTool", FakeSearchTool)
+    store = TraceStore(":memory:")
+    engine = RSIEngine(trace_store=store, home_dir=tmp_path)
+    assert engine._default_web_search("test query") == "result body"
