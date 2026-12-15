@@ -10,7 +10,9 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from ultron.core.types import StepType, Trace, TraceStep
-from ultron.server.rsi_routes import router as rsi_router
+from ultron.learning.cognitive_research import WorldModelPredictor
+from ultron.server import jarvis_brain
+from ultron.server.rsi_routes import router as rsi_router, start_rsi_worker, stop_rsi_worker
 from ultron.traces.store import TraceStore
 
 
@@ -96,3 +98,38 @@ def test_rsi_routes_run_status_and_plan(tmp_path: Path) -> None:
             os.environ.pop("OPENJARVIS_HOME", None)
         else:
             os.environ["OPENJARVIS_HOME"] = prev_home
+
+
+def test_background_rsi_worker_and_brain_calibration(tmp_path: Path, monkeypatch) -> None:
+    from ultron.server import assistant_tools
+
+    tmp_path.mkdir(parents=True, exist_ok=True)
+    app, store = _make_app(tmp_path)
+    wm = WorldModelPredictor(home_dir=tmp_path)
+    monkeypatch.setattr(jarvis_brain, "_TRACE_STORE", store)
+    monkeypatch.setattr(jarvis_brain, "_WORLD_MODEL", wm)
+    monkeypatch.setattr(jarvis_brain, "_prefetch", lambda conv, last: None)
+    monkeypatch.setattr(jarvis_brain, "_fast", lambda conv, last: None)
+    monkeypatch.setattr(assistant_tools, "memory_facts", lambda: [])
+
+    def ok_stream(convo):
+        yield "Calibrated answer."
+        return {"role": "assistant", "content": "Calibrated answer."}
+
+    monkeypatch.setattr(jarvis_brain, "_chat_stream", ok_stream)
+
+    try:
+        list(jarvis_brain.reply_stream("conv-cal", [{"role": "user", "content": "Hello"}]))
+        assert (tmp_path / "world_model.json").exists()
+        assert len(wm._calibration_errors) == 1
+
+        started = start_rsi_worker(app, interval_seconds=0.05, topics=[])
+        assert started is True
+        deadline = time.monotonic() + 2.0
+        while time.monotonic() < deadline and not (tmp_path / "rsi_history.jsonl").exists():
+            time.sleep(0.05)
+        stop_rsi_worker(app)
+        assert (tmp_path / "rsi_history.jsonl").exists()
+    finally:
+        stop_rsi_worker(app)
+        store.close()

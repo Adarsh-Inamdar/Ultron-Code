@@ -216,6 +216,26 @@ _DRAFTS: dict[str, dict[str, str]] = {}
 _FINAL: dict[str, str] = {}  # conversation id -> private local answer to show as-is
 _TRACE_STORE: Any = None
 _TRACE_LOCK = threading.Lock()
+_WORLD_MODEL: Any = None
+
+
+def _get_world_model() -> Any:
+    """Return the shared WorldModelPredictor for jarvis_brain (best-effort)."""
+    global _WORLD_MODEL
+    if _WORLD_MODEL is not None:
+        return _WORLD_MODEL
+    with _TRACE_LOCK:
+        if _WORLD_MODEL is not None:
+            return _WORLD_MODEL
+        try:
+            from ultron.core.paths import get_config_dir
+            from ultron.learning.cognitive_research import WorldModelPredictor
+
+            _WORLD_MODEL = WorldModelPredictor(home_dir=get_config_dir())
+        except Exception as exc:
+            logger.debug("WorldModelPredictor unavailable for jarvis_brain: %s", exc)
+            return None
+        return _WORLD_MODEL
 
 
 def _get_trace_store() -> Any:
@@ -249,23 +269,38 @@ def _record_brain_trace(
     started_at: float,
     ended_at: float,
     model_used: str,
+    predicted_success: float | None = None,
 ) -> None:
     """Persist a completed jarvis_brain interaction into TraceStore (best-effort)."""
     clean_query = query.strip()
     clean_result = result.strip()
     if not clean_query or not clean_result:
         return
+    lowered = clean_result.lower()
+    is_failure = (
+        "my cloud brain is busy right now" in lowered
+        or "ran out of steps before finishing" in lowered
+    )
+    if predicted_success is not None:
+        wm = _get_world_model()
+        if wm is not None:
+            try:
+                wm.observe_outcome(
+                    clean_query,
+                    "jarvis",
+                    predicted_success=predicted_success,
+                    actual_success=0.0 if is_failure else 1.0,
+                    actual_latency=max(0.0, ended_at - started_at),
+                    steps_taken=max(1, len(steps) + 1),
+                )
+            except Exception as exc:
+                logger.debug("Failed to calibrate world model: %s", exc)
     store = _get_trace_store()
     if store is None:
         return
     try:
         from ultron.core.types import StepType, Trace, TraceStep
 
-        lowered = clean_result.lower()
-        is_failure = (
-            "my cloud brain is busy right now" in lowered
-            or "ran out of steps before finishing" in lowered
-        )
         trace = Trace(
             query=redact(clean_query),
             agent="jarvis",
@@ -1684,6 +1719,14 @@ def reply_stream(conv: str, messages: list[dict[str, Any]]):
         (str(m.get("content") or "") for m in reversed(messages) if m.get("role") == "user"),
         "",
     )
+    predicted_success: float | None = None
+    if initial_query.strip():
+        wm = _get_world_model()
+        if wm is not None:
+            try:
+                predicted_success = wm.predict(initial_query, "jarvis").expected_success
+            except Exception:
+                predicted_success = None
     try:
         for chunk in _reply_stream_impl(conv, messages, tool_steps):
             chunks.append(chunk)
@@ -1697,6 +1740,7 @@ def reply_stream(conv: str, messages: list[dict[str, Any]]):
             started_at=started_at,
             ended_at=time.time(),
             model_used=CLOUD_MODEL,
+            predicted_success=predicted_success,
         )
 
 

@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import json
 import logging
+import os
+import threading
 from dataclasses import asdict
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -155,4 +157,79 @@ async def cognitive_plan(req: CognitivePlanRequest, request: Request) -> Dict[st
     }
 
 
-__all__ = ["router"]
+def start_rsi_worker(
+    app: Any,
+    *,
+    interval_seconds: float | None = None,
+    topics: Optional[List[str]] = None,
+) -> bool:
+    """Start an optional background RSI worker thread when enabled by config or env."""
+    if interval_seconds is None:
+        raw_env = os.environ.get("OPENJARVIS_RSI_INTERVAL", "").strip()
+        if raw_env:
+            try:
+                interval_seconds = float(raw_env)
+            except ValueError:
+                interval_seconds = 0.0
+        else:
+            try:
+                cfg = load_config()
+                if getattr(cfg.learning, "enabled", False) and getattr(
+                    cfg.learning, "auto_update", False
+                ):
+                    interval_seconds = float(
+                        max(60, int(getattr(cfg.learning, "update_interval", 3600)))
+                    )
+                else:
+                    interval_seconds = 0.0
+            except Exception:
+                interval_seconds = 0.0
+
+    if not interval_seconds or interval_seconds <= 0:
+        return False
+
+    stop_event = threading.Event()
+    raw_topics = os.environ.get("OPENJARVIS_RSI_TOPICS", "")
+    topic_list = (
+        list(topics)
+        if topics is not None
+        else [t.strip() for t in raw_topics.split(",") if t.strip()]
+    )
+
+    def _run_loop() -> None:
+        while not stop_event.wait(interval_seconds):
+            trace_store = getattr(app.state, "trace_store", None)
+            if trace_store is None:
+                continue
+            home = getattr(app.state, "rsi_home_dir", None) or get_config_dir()
+            try:
+                engine = RSIEngine(
+                    trace_store=trace_store,
+                    home_dir=home,
+                    memory_backend=getattr(app.state, "memory_backend", None),
+                    search_fn=getattr(app.state, "rsi_search_fn", None),
+                    eval_fn=lambda: default_trace_eval(trace_store),
+                    enable_evolution=True,
+                )
+                engine.run_cycle(topics=topic_list)
+            except Exception as exc:
+                logger.debug("Background RSI cycle failed: %s", exc)
+
+    thread = threading.Thread(target=_run_loop, daemon=True, name="ultron-rsi-worker")
+    app.state._rsi_stop_event = stop_event
+    app.state._rsi_worker_thread = thread
+    thread.start()
+    return True
+
+
+def stop_rsi_worker(app: Any) -> None:
+    """Stop the background RSI worker thread if running."""
+    stop_event = getattr(app.state, "_rsi_stop_event", None)
+    thread = getattr(app.state, "_rsi_worker_thread", None)
+    if stop_event is not None:
+        stop_event.set()
+    if thread is not None and thread.is_alive():
+        thread.join(timeout=2.0)
+
+
+__all__ = ["router", "start_rsi_worker", "stop_rsi_worker"]

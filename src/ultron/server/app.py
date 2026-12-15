@@ -494,6 +494,17 @@ def create_app(
     threading.Thread(target=jarvis_brain.warm, daemon=True, name="jarvis-warm").start()
     include_all_routes(app)
 
+    try:
+        from ultron.server.rsi_routes import start_rsi_worker, stop_rsi_worker
+
+        start_rsi_worker(app)
+
+        @app.on_event("shutdown")
+        async def _shutdown_rsi_worker() -> None:
+            stop_rsi_worker(app)
+    except Exception as exc:
+        logger.debug("RSI background worker skipped: %s", exc)
+
     # Restore SendBlue channel bindings from database on startup
     _restore_sendblue_bindings(app)
 
